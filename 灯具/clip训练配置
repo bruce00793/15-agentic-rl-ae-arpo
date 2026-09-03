@@ -1,0 +1,25 @@
+4way 模型（图+标题+描述+属性，clip_4way_v1）
+超参	     值	                 说明
+GPU / DDP	8 卡torchrun	nproc_per_node=8
+epochs	     30	            每轮都验证（val_freq=1）
+batch_size_per_gpu	128	      全局 batch = 128×8 = 1024
+lr（分类头）	0.01	     经线性缩放：0.01×1024/256 = 实际 0.04，余弦退火到 0
+lr-base（backbone）	0.1	      无效参数：backbone 冻结，不参与更新
+dropout	0.1	FC 头
+weight_decay	无（默认）	4way 脚本未传
+num_workers	16/GPU	数据加载
+clip_model_dim	1024	ViT-g-14 embedding 维度
+num_labels	2	二分类（灯具/非灯具）
+优化器	SGD + momentum	CosineAnnealingLR 30 epochs → 0
+backbone	ViT-g-14（冻结）	只训 FC 分类头（4×1024 → 2）
+2way 模型（图+标题，clip_2way_v2）
+超参	價	说明
+epochs / batch	30 / 128×8=1024	同 4way
+lr / lr-base	0.01（实际0.04）/ 0.0	与 4way 唯一区别：lr-base 显式设 0
+weight_decay	5e-4	2way 有、4way 未传
+dropout / workers / dim / labels	0.1 / 16 / 1024 / 2	同 4way
+交接要点
+有效学习率固定为 0.04（0.01 × 全局batch 1024 ÷ 256），30 epochs 余弦退火到 0，这是复现 checkpoint 的关键超参，两人（你/接班人）跑同脚本应得一致结果。
+--lr-base 0.1 可以无视：它挂在已冻结的 backbone 参数组上，永远不更新；2way 里显式设 0 也印证了这一点。
+4way 没传 weight_decay（PyTorch SGD 默认 0），2way 传了 5e-4。若接班人重训 4way 想完全对齐，请保持不传。
+路径提醒：train_2way.sh 里 TRAIN/VAL_FILE 用的是 /data/autovision-cfs-share-1/lyc_data/lyc/线上数据/...（旧的 lyc_data 路径），4way 已用 /share-1/lyc/线上数据/...。新 pod 上如果 2way 重训，需先改这两行路径（或直接改用交接目录里的数据）。

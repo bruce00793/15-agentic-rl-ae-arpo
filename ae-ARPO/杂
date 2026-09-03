@@ -1,0 +1,31 @@
+基于熵平衡强化学习的 LLM Agent 训练系统（ARAEPO）
+
+【背景与问题】 标准 GRPO 训练 Agent 时，工具返回结果引入的高熵 token 导致 ratio 波动剧烈，大量 token 触发 PPO 裁剪后梯度归零，有效样本锐减，训练震荡。根本原因：序列级 reward 粗粒度广播给所有 token，随机采样的高熵 token 被错误强化。
+
+【算法创新】 提出 ARAEPO 算法，在 Rollout 和 Policy Update 两阶段做熵平衡，核心改动仅 ~100 行（
+core_algos.py
+ 单函数），低侵入性：
+
+Rollout 阶段：熵预检测动态分配采样预算（H_root vs H_high 决定 initial_rollouts），熵感知 Beam Branching 在高熵岔路口分叉探索，连续分叉惩罚防名额爆炸，12 条预算下工具调用次数降至 GRPO 的 50%
+Policy Update 阶段：熵感知 Advantage——标准化熵缩放 advantage（高熵 ×1.2 多学 / 低熵 ×0.8 少调，detach 防梯度泄漏）；自适应裁剪——上界改为 1.2/ratio.detach()×ratio 线性函数，截断区域仍有衰减梯度（标准 PPO 截断后梯度归零），配合 Dual-Clip（c=3.0）防负 advantage 爆炸
+【工程实现】 verl + vLLM + FSDP + Ray 全栈分布式训练，8×H100 支持 Qwen3-14B；5 项 Agent 工程优化（API 去重缓存、循环检测防死循环、指数退避重试、全链路监控、状态校验）；Hydra 配置三开关灵活切换 GRPO/AEARPO/ARAEPO 做消融实验
+
+【实验结果】 消融实验显示 ARAEPO > AEARPO > 标准 GRPO，训练稳定性与工具效率显著提升；最终 Qwen3-14B 在 GAIA 达 61.2%、HLE Pass@5 达 24.0%，工具调用次数仅 GRPO 一半，仅用 1K~10K RL 数据即达 SOTA
+
+
+
+
+当面试官问"对比 base 提升多少"时，这样回答：
+
+"我们做了三层对比。第一层是消融实验：标准 GRPO → AEARPO（加 Beam Branching）→ ARAEPO（加熵感知 Advantage + 自适应裁剪），每加一层都有明显提升，证明三个机制各自有效。
+
+第二层是训练效率对比：ARAEPO 的工具调用次数是标准 GRPO 的 50%，因为 Beam Branching 复用前缀分叉，不需要每条从头发起搜索。同时 ARAEPO 的 PPO clipping 触发率明显低于 GRPO，说明训练更稳定。
+
+第三层是最终性能：Qwen3-14B + AEARPO 在 GAIA 上 61.2%。这个分数本身已经说明问题——GAIA 是需要多步推理+网络搜索的难题，base 模型不具备多轮工具调用能力，直接比绝对分数意义不大，消融实验的相对对比更有说服力。"
+
+
+
+你说得对，机制二的熵感知 advantage 只看熵的大小，不区分噪音和关键信息。这是 token 级因果归因的难题——理想方案需要 token 
+级 reward，但计算成本高。ARAEPO 的折中是：靠 GRPO 组内归一化的 advantage 正负号在轨迹级区分好坏，靠机制一的多样本采样让
+噪音在统计上被淹没，靠自适应裁剪的梯度衰减自动抑制极端波动。机制二只负责统一放大高熵信号，系数 0.2 很温和，即使误放大了噪
+音，影响也有限。这是简洁性和精确性之间的工程折中。"

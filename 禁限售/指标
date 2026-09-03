@@ -1,0 +1,30 @@
+1. 原始评测集
+模型	Global Acc	Precision	Recall	F1	bad case
+base_1epoch	88.88%	82.94%	89.45%	86.07%	215
+v16_1epoch	87.36%	78.96%	90.39%	85.08%	239
+qwen-3.5-27b原生	85.14%	76.93%	87.55%	81.90%	287
+2. v16改写后评测集
+模型	Global Acc	Precision	Recall	F1	bad case
+base_1epoch	88.36%	83.75%	86.47%	85.09%	225
+v16_1epoch	89.56%	84.14%	89.72%	86.84%	202
+3. IP原始
+模型	Global Acc	Precision	Recall	F1	bad case
+base_1epoch	87.81%	80.40%	91.29%	85.50%	241
+v16_1epoch	86.70%	78.00%	92.23%	84.52%	262
+qwen-3.5-27b原生	85.49%	78.68%	86.63%	82.45%	285
+4. IP多样性
+模型	Global Acc	Precision	Recall	F1	bad case
+base_1epoch	88.50%	81.13%	92.23%	86.32%	228
+v16_1epoch	88.87%	81.96%	91.96%	86.67%	221
+5. 内容安全原始
+模型	Global Acc	Precision	Recall	F1	bad case
+base_1epoch	88.18%	79.91%	86.33%	83.00%	220
+v16_1epoch	86.73%	76.52%	86.98%	81.61%	241
+qwen-3.5-27b原生	83.83%	70.09%	90.03%	78.82%	301
+6. 内容安全多样性
+模型	Global Acc	Precision	Recall	F1	bad case
+base_1epoch	87.69%	79.08%	85.83%	82.32%	229
+v16_1epoch	88.12%	80.03%	85.83%	82.98%	219
+
+
+v16版本解决了v14中ip和内容安全数据的recall高但pre低的原因，但整体效果上，提升效果不显著，表现为在原始数据评测集会掉点（但符合预期），在改写后的评测集提升不特别多，属于一个比较稳妥的版本。
